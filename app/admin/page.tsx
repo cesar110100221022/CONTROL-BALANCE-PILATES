@@ -7,7 +7,7 @@ import Swal from 'sweetalert2';
 import { DollarSign, Users, CalendarCheck, Gift, Search, AlertTriangle, UserPlus, MessageCircle, CheckCircle, Check, CreditCard, ShieldAlert, List, Star, Zap, Clock, Calendar, X, Inbox, ArrowLeft } from "lucide-react";
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState("clientas"); // clientas, reservas, horarios
+  const [activeTab, setActiveTab] = useState("hoy"); // clientas, reservas, horarios
   
   // Memorias para almacenar los datos
   const [clientes, setClientes] = useState<any[]>([]);
@@ -1004,6 +1004,9 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
 
         {/* TABS */}
         <div className="flex border-b border-border mb-8 overflow-x-auto">
+          <button onClick={() => setActiveTab("hoy")} className={`px-6 py-4 text-sm uppercase tracking-widest font-bold transition-colors whitespace-nowrap cursor-pointer ${activeTab === "hoy" ? "border-b-2 border-primary text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+            Hoy
+          </button>
           <button onClick={() => setActiveTab("clientas")} className={`px-6 py-4 text-sm uppercase tracking-widest font-medium transition-colors whitespace-nowrap cursor-pointer ${activeTab === "clientas" ? "border-b-2 border-primary text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
             Clientas y Créditos
           </button>
@@ -1018,6 +1021,46 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
             
           </button>
         </div>
+
+
+       {activeTab === "hoy" && (() => {
+          const hoyIso = diasCalendario[0]?.id;
+          const clasesHoy = clases.filter(c => c.dia === hoyIso)
+            .sort((a,b) => new Date(`2000/01/01 ${a.horario}`).getTime() - new Date(`2000/01/01 ${b.horario}`).getTime());
+          const reservasHoy = reservas.filter(r => clasesHoy.some(c => String(c.id) === String(r.clase_id)));
+          const vencenPronto = clientes.filter(c => c.fecha_expiracion && c.fecha_expiracion >= hoyIso && c.fecha_expiracion <= diasCalendario[6]?.id && (c.creditos || 0) > 0);
+          const fantasmas = clientes.filter(c => (c.creditos || 0) > 0 && reservas.filter(r => r.user_id === c.id && r.estatus === "no_llego").length >= 2);
+          const resumenTexto = `Resumen Control Balance ${hoyIso}\nClases hoy: ${clasesHoy.length} · Reservas: ${reservasHoy.filter(r=>r.estatus==="confirmada").length} · Asistieron: ${reservasHoy.filter(r=>r.estatus==="asistio").length} · No llegaron: ${reservasHoy.filter(r=>r.estatus==="no_llego").length}\nCorte hoy: $${(corteHoy?.total_pagado || 0).toLocaleString("es-MX")} · Pendiente: $${(corteHoy?.pendiente || 0).toLocaleString("es-MX")}\nLista de espera: ${listaEspera.length} · Deudas: ${deudas.length}`;
+          return (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="grid md:grid-cols-4 gap-4">
+              <div className="bg-card p-6 rounded-lg border border-border text-center"><p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-2">Clases hoy</p><span className="text-4xl font-light">{clasesHoy.length}</span></div>
+              <div className="bg-card p-6 rounded-lg border border-border text-center"><p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-2">Reservas hoy</p><span className="text-4xl font-light">{reservasHoy.filter(r=>r.estatus==="confirmada").length}</span></div>
+              <div className="bg-card p-6 rounded-lg border border-border text-center"><p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-2">Corte hoy</p><span className="text-4xl font-light">${(corteHoy?.total_pagado || 0).toLocaleString("es-MX")}</span></div>
+              <div className="bg-card p-6 rounded-lg border border-border text-center"><p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-2">En espera</p><span className="text-4xl font-light">{listaEspera.length}</span></div>
+            </div>
+            <a href={`https://wa.me/528124697382?text=${encodeURIComponent(resumenTexto)}`} target="_blank" rel="noopener noreferrer" className="inline-block bg-emerald-600 text-white px-6 py-3 rounded-md text-xs font-bold uppercase tracking-widest">Enviar resumen por WhatsApp</a>
+            <div className="bg-card rounded-lg border border-border p-6">
+              <h3 className="font-serif text-xl mb-4">Clases de hoy</h3>
+              {clasesHoy.length === 0 && <p className="text-sm text-muted-foreground">Sin clases hoy.</p>}
+              <div className="space-y-3">
+                {clasesHoy.map(c => {
+                  const rs = reservasHoy.filter(r => String(r.clase_id) === String(c.id));
+                  return <div key={c.id} className="flex flex-wrap items-center gap-3 border-b border-border/50 pb-3">
+                    <span className="font-serif font-bold w-24">{c.horario}</span>
+                    <span className="text-xs uppercase tracking-wider text-muted-foreground">{rs.filter(r=>r.estatus==="confirmada").length}/{c.cupo_max || 6} camas</span>
+                    <span className="text-sm">{rs.map(r => `${r.nombre_cliente}${r.estatus==="asistio" ? " ✓" : r.estatus==="no_llego" ? " (no llegó)" : ""}`).join(", ") || "Sin reservas"}</span>
+                  </div>;
+                })}
+              </div>
+            </div>
+            <div className="grid md:grid-cols-3 gap-4">
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-5"><h4 className="font-bold text-sm mb-2">Vencen en 7 días ({vencenPronto.length})</h4><p className="text-sm text-muted-foreground">{vencenPronto.map(c=>`${c.nombre} (${c.creditos} créditos, vence ${c.fecha_expiracion})`).join(" · ") || "Nadie por vencer."}</p></div>
+              <div className="bg-red-50 border border-red-200 rounded-lg p-5"><h4 className="font-bold text-sm mb-2">Deudas pendientes ({deudas.length})</h4><p className="text-sm text-muted-foreground">{deudas.map(d=>`${d.cliente_nombre}: $${Number(d.monto_mxn).toLocaleString("es-MX")}`).join(" · ") || "Sin deudas."}</p></div>
+              <div className="bg-secondary/40 border border-border rounded-lg p-5"><h4 className="font-bold text-sm mb-2">Fantasmas: 2+ no-shows ({fantasmas.length})</h4><p className="text-sm text-muted-foreground">{fantasmas.map(c=>c.nombre).join(" · ") || "Nadie con 2 o más faltas."}</p></div>
+            </div>
+          </div>);
+       })()}
 
        {/* PESTAÑA 1 (CLIENTAS) */}
        {activeTab === "clientas" && (
