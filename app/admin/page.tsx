@@ -131,7 +131,8 @@ const [filtroCeroCreditos, setFiltroCeroCreditos] = useState(false); // <-- AGRE
 
     setIsLoading(true);
     try {
-      await supabase.from("transacciones").update({ estatus_pago: "Pagado" }).eq("id", deudaId);
+      const { error } = await supabase.from("transacciones").update({ estatus_pago: "Pagado" }).eq("id", deudaId);
+      if (error) throw error;
       setDeudas(deudas.filter(d => d.id !== deudaId));
       Swal.fire("¡Saldado!", "La deuda ha sido marcada como pagada.", "success");
     } catch (error) {
@@ -148,45 +149,24 @@ const [filtroCeroCreditos, setFiltroCeroCreditos] = useState(false); // <-- AGRE
     setIsProcesandoVenta(true);
 
     try {
-      // 1. Guardar el recibo exacto en la bóveda (Con .select() para guardarlo en memoria)
-      const { data: nuevaTx, error: errorTx } = await supabase.from("transacciones").insert([{
-        cliente_nombre: clienteVenta.nombre || "Sin nombre",
-        cliente_whatsapp: clienteVenta.whatsapp || "Sin número",
-        paquete_comprado: paqueteSeleccionado.nombre,
-        monto_mxn: paqueteSeleccionado.precio,
-        metodo_pago: metodoPago,
-        estatus_pago: estatusPago
-      }]).select();
-
-      if (errorTx) throw errorTx;
-
-      // 1.5 Si vendió fiado, se agrega a la lista de deudas al instante
-      if (estatusPago === "Pendiente" && nuevaTx) {
-        setDeudas(prev => [...prev, nuevaTx[0]]);
+      // Operacion atomica: recibo + creditos + vigencia juntos
+      const { data: venta, error: errorVenta } = await supabase.rpc("vender_paquete", {
+        p_cliente_id: clienteVenta.id,
+        p_paquete: paqueteSeleccionado.nombre,
+        p_monto: paqueteSeleccionado.precio,
+        p_metodo: metodoPago,
+        p_estatus: estatusPago,
+        p_clases: paqueteSeleccionado.clases,
+        p_dias: paqueteSeleccionado.dias || 30,
+      });
+      if (errorVenta) throw errorVenta;
+      const nuevosCreditos = venta?.creditos ?? (clienteVenta.creditos || 0) + paqueteSeleccionado.clases;
+      const fechaExpiracionSQL = venta?.fecha_expiracion;
+      if (estatusPago === "Pendiente" && venta) {
+        setDeudas(prev => [...prev, { id: venta.transaccion_id, cliente_nombre: venta.cliente_nombre, cliente_whatsapp: venta.cliente_whatsapp, paquete_comprado: paqueteSeleccionado.nombre, monto_mxn: paqueteSeleccionado.precio, metodo_pago: metodoPago, estatus_pago: estatusPago }]);
       }
-
-      // 2. Sumarle los créditos y calcular caducidad automáticamente
-      const nuevosCreditos = (clienteVenta.creditos || 0) + paqueteSeleccionado.clases;
-      
-      // 🛡️ BLINDAJE DE CADUCIDAD: Asegura que los días de vigencia se cuenten desde Monterrey
-      const nuevaFecha = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Monterrey" }));
-      nuevaFecha.setDate(nuevaFecha.getDate() + (paqueteSeleccionado.dias || 30));
-      const fechaExpiracionSQL = nuevaFecha.getFullYear() + "-" + String(nuevaFecha.getMonth() + 1).padStart(2, '0') + "-" + String(nuevaFecha.getDate()).padStart(2, '0');
-
-      const { error: errorCreditos } = await supabase
-        .from("perfiles")
-        .update({ creditos: nuevosCreditos, fecha_expiracion: fechaExpiracionSQL })
-        .eq("id", clienteVenta.id);
-
-      if (errorCreditos) throw errorCreditos;
-
-      // 3. Actualizar la pantalla sin recargar la página
       setClientes(clientes.map(c => c.id === clienteVenta.id ? { ...c, creditos: nuevosCreditos, fecha_expiracion: fechaExpiracionSQL } : c));
-      
-      // 👇 AGREGAR ESTO: Obligamos a las tarjetas de finanzas a leer el nuevo ingreso al instante
-      await cargarEstadisticas(); 
-      // 👆 FIN DEL AGREGADO
-
+      await cargarEstadisticas();
       setIsVentaModalOpen(false); // Cerramos el modal tuyo primero
       Swal.fire({
         title: "¡Venta Exitosa!",
@@ -235,18 +215,14 @@ const ejecutarConcierge = async (e: React.FormEvent) => {
         if (!forzar) { setIsLoading(false); return; }
       }
 
-      const nuevosCreditos = (clienta.creditos || 0) - 1;
-      await supabase.from("perfiles").update({ creditos: nuevosCreditos }).eq("id", clienta.id);
-      
-      const { data: nuevaReserva, error } = await supabase.from("reservas").insert([{
-        nombre_cliente: clienta.nombre,
-        whatsapp: clienta.whatsapp,
-        clase_id: claseConciergeId
-      }]).select();
-
+      const forzar = (clienta.creditos || 0) <= 0;
+      const { data: concierge, error } = await supabase.rpc("agendar_concierge", {
+        p_clase_id: claseConciergeId, p_cliente_id: clienta.id, p_nombre: null, p_whatsapp: null, p_forzar: forzar,
+      });
       if (error) throw error;
+      const nuevosCreditos = concierge?.creditos ?? (clienta.creditos || 0) - 1;
       setClientes(clientes.map(c => c.id === clienta.id ? { ...c, creditos: nuevosCreditos } : c));
-      if (nuevaReserva) setReservas([nuevaReserva[0], ...reservas]);
+      if (concierge) setReservas([{ id: concierge.reserva_id, nombre_cliente: concierge.nombre_cliente, whatsapp: concierge.whatsapp, clase_id: concierge.clase_id }, ...reservas]);
       
       alert(`🛎️ ¡Servicio VIP exitoso! ${clienta.nombre} fue agregada.`);
     } else {
@@ -256,14 +232,12 @@ const ejecutarConcierge = async (e: React.FormEvent) => {
         setIsLoading(false); return;
       }
 
-      const { data: nuevaReserva, error } = await supabase.from("reservas").insert([{
-        nombre_cliente: nuevoNombreConcierge + " (Invitada)",
-        whatsapp: nuevoWhatsappConcierge,
-        clase_id: claseConciergeId
-      }]).select();
-
+      const { data: concierge, error } = await supabase.rpc("agendar_concierge", {
+        p_clase_id: claseConciergeId, p_cliente_id: null,
+        p_nombre: nuevoNombreConcierge + " (Invitada)", p_whatsapp: nuevoWhatsappConcierge, p_forzar: true,
+      });
       if (error) throw error;
-      if (nuevaReserva) setReservas([nuevaReserva[0], ...reservas]);
+      if (concierge) setReservas([{ id: concierge.reserva_id, nombre_cliente: concierge.nombre_cliente, whatsapp: concierge.whatsapp, clase_id: concierge.clase_id }, ...reservas]);
       
       alert(`🛎️ ¡Invitada registrada! ${nuevoNombreConcierge} ocupará la cama. (Recuerda cobrarle en el estudio o enviarle link de pago).`);
     }
@@ -289,7 +263,7 @@ const abrirListaEspera = async (clase: any) => {
   setIsLoading(true);
   try {
     // Buscamos quién está formado para esta clase específica
-    const { data, error } = await supabase.from("lista_espera").select("*").eq("clase_id", clase.id).order("created_at", { ascending: true });
+    const { data, error } = await supabase.from("lista_espera").select("*").eq("clase_id", clase.id).order("fecha_solicitud", { ascending: true });
     if (error) throw error;
     
     setPersonasEnEspera(data || []);
@@ -304,7 +278,8 @@ const abrirListaEspera = async (clase: any) => {
 
 const quitarDeLista = async (id: string) => {
   try {
-    await supabase.from("lista_espera").delete().eq("id", id);
+    const { error } = await supabase.from("lista_espera").delete().eq("id", id);
+    if (error) throw error;
     setPersonasEnEspera(personasEnEspera.filter(p => p.id !== id));
   } catch (error) {
     console.error("Error al borrar de la lista");
@@ -430,10 +405,8 @@ useEffect(() => {
   };
 
   const modificarCreditos = async (id: string, creditosActuales: number, cambio: number) => {
-    const nuevosCreditos = creditosActuales + cambio;
-    if (nuevosCreditos < 0) return; 
-
-    const { error } = await supabase.from("perfiles").update({ creditos: nuevosCreditos }).eq("id", id);
+    if (creditosActuales + cambio < 0) return;
+    const { data: nuevosCreditos, error } = await supabase.rpc("ajustar_creditos", { p_cliente_id: id, p_cambio: cambio });
     if (error) {
       alert("Hubo un error al actualizar los créditos.");
       return;
@@ -457,20 +430,13 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
 
   setIsLoading(true);
   try {
-    const { data: referente } = await supabase.from("perfiles").select("*").eq("whatsapp", whatsappReferente).single();
-
-    if (!referente) {
-      Swal.fire("Error", "No se encontró a ninguna clienta con ese número de WhatsApp.", "error");
-      setIsLoading(false);
-      return;
-    }
-
-    const nuevosCreditos = (referente.creditos || 0) + 1;
-    await supabase.from("perfiles").update({ creditos: nuevosCreditos }).eq("id", referente.id);
-
+    const { data: premio, error } = await supabase.rpc("premiar_referido", {
+      p_whatsapp_referente: whatsappReferente, p_cliente_id: clientaId,
+    });
+    if (error) { Swal.fire("Error", error.message, "error"); setIsLoading(false); return; }
+    const referente = { id: premio.referente_id, nombre: premio.referente_nombre };
+    const nuevosCreditos = premio.creditos;
     const marcaPremiado = `¡PREMIADO! (${whatsappReferente})`;
-    await supabase.from("perfiles").update({ referido_por: marcaPremiado }).eq("id", clientaId);
-
     setClientes(clientes.map(c => {
       if (c.id === referente.id) return { ...c, creditos: nuevosCreditos };
       if (c.id === clientaId) return { ...c, referido_por: marcaPremiado };
@@ -578,14 +544,10 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
 
     setIsLoading(true);
     try {
-      // 1. Borrar la reserva
-      const { error } = await supabase.from("reservas").delete().eq("id", reserva.id);
+      const { error } = await supabase.rpc("cancelar_reserva_admin", { p_reserva_id: reserva.id, p_devolver: devuelveCredito });
       if (error) throw error;
-
-      // 2. Devolver crédito SI cumple la regla
       if (devuelveCredito && clienta) {
         const nuevosCreditos = (clienta.creditos || 0) + 1;
-        await supabase.from("perfiles").update({ creditos: nuevosCreditos }).eq("id", clienta.id);
         setClientes(clientes.map(c => c.id === clienta.id ? { ...c, creditos: nuevosCreditos } : c));
       }
 
@@ -604,36 +566,18 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
 
     setIsLoading(true);
     try {
-      // 1. Buscar a la clienta para restarle el crédito
       const clienta = clientes.find(c => c.whatsapp === espera.whatsapp);
-      
-      if (clienta) {
-        if (clienta.creditos <= 0) {
-          const forzar = confirm(`⚠️ ${clienta.nombre} NO tiene créditos. ¿Quieres agendarla de todos modos y que su saldo quede en números rojos?`);
-          if (!forzar) {
-            setIsLoading(false);
-            return;
-          }
-        }
-        
-        // Restar crédito
-        const nuevosCreditos = (clienta.creditos || 0) - 1;
-        await supabase.from("perfiles").update({ creditos: nuevosCreditos }).eq("id", clienta.id);
-        setClientes(clientes.map(c => c.id === clienta.id ? { ...c, creditos: nuevosCreditos } : c));
+      let forzar = false;
+      if (clienta && clienta.creditos <= 0) {
+        forzar = confirm(`⚠️ ${clienta.nombre} NO tiene créditos. ¿Quieres agendarla de todos modos y que su saldo quede en números rojos?`);
+        if (!forzar) { setIsLoading(false); return; }
       }
-
-      // 2. Crear la reserva
-      const { data: nuevaReserva, error: errorReserva } = await supabase.from("reservas").insert([{
-        nombre_cliente: espera.nombre_cliente,
-        whatsapp: espera.whatsapp,
-        clase_id: claseId
-      }]).select();
-
-      if (errorReserva) throw errorReserva;
-      if (nuevaReserva) setReservas([nuevaReserva[0], ...reservas]);
-
-      // 3. Borrar de lista de espera
-      await supabase.from("lista_espera").delete().eq("id", espera.id);
+      const { data: promovida, error } = await supabase.rpc("promover_espera", { p_espera_id: espera.id, p_forzar: forzar });
+      if (error) throw error;
+      if (promovida?.cliente_id && promovida.creditos !== null && promovida.creditos !== undefined) {
+        setClientes(clientes.map(c => c.id === promovida.cliente_id ? { ...c, creditos: promovida.creditos } : c));
+      }
+      if (promovida) setReservas([{ id: promovida.reserva_id, nombre_cliente: promovida.nombre_cliente, whatsapp: promovida.whatsapp, clase_id: promovida.clase_id }, ...reservas]);
       setListaEspera(listaEspera.filter(e => e.id !== espera.id));
 
       alert(`¡Listo! ${espera.nombre_cliente} ha sido agendada con éxito.`);
@@ -650,7 +594,8 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
     
     setIsLoading(true);
     try {
-      await supabase.from("lista_espera").delete().eq("id", esperaId);
+      const { error } = await supabase.from("lista_espera").delete().eq("id", esperaId);
+      if (error) throw error;
       setListaEspera(listaEspera.filter(e => e.id !== esperaId));
     } catch (error) {
       alert("Error al limpiar la lista.");
@@ -695,25 +640,8 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
     setIsLoading(true);
 
     try {
-      const idsClases = clasesAfectadas.map(c => c.id);
-      const reservasAfectadas = reservas.filter(r => idsClases.includes(String(r.clase_id)));
-
-      // 1. Devolver créditos automáticamente
-      for (const reserva of reservasAfectadas) {
-        const clienta = clientes.find(c => c.whatsapp === reserva.whatsapp);
-        if (clienta) {
-          const nuevosCreditos = (clienta.creditos || 0) + 1;
-          await supabase.from("perfiles").update({ creditos: nuevosCreditos }).eq("id", clienta.id);
-        }
-      }
-
-      // 2. Borrar reservas de las clases afectadas
-      if (idsClases.length > 0) {
-        await supabase.from("reservas").delete().in("clase_id", idsClases);
-      }
-
-      // 3. Borrar clases del día
-      await supabase.from("clases").delete().eq("dia", diaSeleccionado);
+      const { error } = await supabase.rpc("boton_panico", { p_dia: diaSeleccionado });
+      if (error) throw error;
 
       // 4. Refrescar datos
       await cargarDatosGenerales();
