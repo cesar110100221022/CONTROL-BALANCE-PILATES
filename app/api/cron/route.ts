@@ -47,7 +47,7 @@ export async function GET(request: Request) {
 
     if (plantillaParaEseDia.length > 0) {
       // Candado anti-duplicados por si el robot corre dos veces por error
-      const { data: clasesExistentes } = await supabase.from('clases').select('horario').eq('dia', fechaIsoFuturo);
+      const { data: clasesExistentes } = await supabase.from('clases').select('horario').eq('dia', fechaIsoFuturo).eq('estatus','activa');
       const horariosExistentes = clasesExistentes?.map(c => c.horario) || [];
 
       // Creamos la lista masiva de clases (saltando las que ya existen)
