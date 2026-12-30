@@ -67,10 +67,10 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
   if (!isOpen || !perfil) return null;
 
   const obtenerClases = async () => {
-    const { data: dataClases } = await supabase.from('clases').select('*');
+    const { data: dataClases } = await supabase.from('clases').select('*').eq('estatus','activa');
     if (dataClases) setClasesDisponibles(dataClases);
-    const { data: dataReservas } = await supabase.from('reservas').select('clase_id');
-    if (dataReservas) setReservasActivas(dataReservas);
+    const { data: cupos } = await supabase.rpc('cupos_clases');
+    if (cupos) setReservasActivas(cupos.flatMap((c:any)=>Array.from({length:Number(c.ocupadas)||0},()=>({clase_id:c.clase_id}))));
   };
 
   const guardarPerfil = async () => {
@@ -151,7 +151,7 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
     if (!claseSeleccionada) return;
     setIsSubmitting(true);
     const { error } = await supabase.from('lista_espera').insert([{ 
-      clase_id: claseSeleccionada, nombre_cliente: perfil.nombre, whatsapp: perfil.whatsapp
+      clase_id: claseSeleccionada, nombre_cliente: perfil.nombre, whatsapp: perfil.whatsapp, user_id: perfil.id
     }]);
     setIsSubmitting(false);
 
