@@ -5,6 +5,7 @@ import { ArrowRight, Menu, X, Crown, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase"; 
 import { useRouter } from "next/navigation";
 import { ModalReserva } from "./modal-reserva";
+import Swal from "sweetalert2";
 
 interface Clase {
   id: string;
@@ -65,7 +66,7 @@ export function HeroSection() {
   };
 
   const abrirModalDeReserva = () => {
-    if (!perfil) router.push("/login");
+    if (!perfil) document.getElementById("horarios")?.scrollIntoView({ behavior: "smooth" });
     else setIsModalOpen(true);
   };
 
@@ -76,7 +77,7 @@ export function HeroSection() {
       // 🛒 BLINDAJE DE COMPRA: Guardamos el paquete que eligió en la memoria del navegador
       localStorage.setItem("paquetePendienteStripe", priceId);
       
-      alert("Por favor, inicia sesión o regístrate para que tus créditos se carguen automáticamente a tu cuenta.");
+      Swal.fire("Por favor, inicia sesión o regístrate para que tus créditos se carguen automáticamente a tu cuenta.");
       router.push("/login");
       return;
     }
@@ -97,12 +98,12 @@ export function HeroSection() {
         window.location.href = datos.url; 
       } else {
         setProcesandoPagoId(null); 
-        alert("No se pudo iniciar el proceso de pago. Intenta más tarde.");
+        Swal.fire("No se pudo iniciar el proceso de pago. Intenta más tarde.");
       }
     } catch (error) {
       console.error("Error al procesar checkout:", error);
       setProcesandoPagoId(null); 
-      alert("Hubo un problema de conexión con el servidor de pagos.");
+      Swal.fire("Hubo un problema de conexión con el servidor de pagos.");
     }
   };
 
