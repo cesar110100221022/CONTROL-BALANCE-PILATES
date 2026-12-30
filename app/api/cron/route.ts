@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
-import { supabase } from '../../../lib/supabase'; 
+import { supabaseServidor } from '../../../lib/supabase-server';
 
 // 1. LA PLANTILLA DE TU TÍA (El cerebro de los horarios)
 const HORARIOS_FIJOS = [
@@ -13,11 +13,12 @@ const HORARIOS_FIJOS = [
 ];
 
 export async function GET(request: Request) {
-  // CANDADO DE SEGURIDAD
+  // CANDADO DE SEGURIDAD (si falta el secreto, se cierra, no se abre)
   const authHeader = request.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return new Response('Acceso denegado. Llave incorrecta.', { status: 401 });
   }
+  const supabase = supabaseServidor();
 
   try {
     // --- TAREA 1: LIMPIEZA DE PAQUETES VENCIDOS ---

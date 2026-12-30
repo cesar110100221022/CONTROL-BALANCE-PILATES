@@ -1,18 +1,15 @@
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseServidor } from '../../../lib/supabase-server';
 
 // 1. Conectamos con Stripe y con tu Base de Datos (Supabase)
+// El webhook escribe con la llave privada de servidor, no con la pública.
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2024-06-20' as any,
 });
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
-
 export async function POST(request: Request) {
+  const supabase = supabaseServidor();
   // 2. Recibimos el aviso de pago que manda Stripe
   const body = await request.text();
   const sig = request.headers.get('stripe-signature') as string;
