@@ -3,6 +3,7 @@ import { MethodSection } from "../components/method-section";
 import { StudioSection } from "../components/studio-section";
 import { ExperienceSection } from "../components/experience-section";
 import { Footer } from "../components/footer-section";
+import { HorariosPublicos } from "../components/horarios-publicos";
 import { MessageCircle } from "lucide-react";
 
 // --- INICIO: METADATA Y SEO (PARA WHATSAPP E INSTAGRAM) ---
@@ -31,6 +32,7 @@ export default function Page() {
     // Agregamos scroll-smooth para que al navegar entre secciones se deslice elegantemente
     <main className="scroll-smooth bg-background">
       <HeroSection />
+      <HorariosPublicos />
       <MethodSection />
       <StudioSection />
       <ExperienceSection /> {/* <-- SECCIÓN NUEVA AGREGADA AQUÍ */}
