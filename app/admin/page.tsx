@@ -263,7 +263,7 @@ const abrirListaEspera = async (clase: any) => {
   setIsLoading(true);
   try {
     // Buscamos quién está formado para esta clase específica
-    const { data, error } = await supabase.from("lista_espera").select("*").eq("clase_id", clase.id).order("fecha_solicitud", { ascending: true });
+    const { data, error } = await supabase.from("lista_espera").select("*").eq("clase_id", clase.id).eq("estatus","esperando").order("fecha_solicitud", { ascending: true });
     if (error) throw error;
     
     setPersonasEnEspera(data || []);
@@ -278,7 +278,7 @@ const abrirListaEspera = async (clase: any) => {
 
 const quitarDeLista = async (id: string) => {
   try {
-    const { error } = await supabase.from("lista_espera").delete().eq("id", id);
+    const { error } = await supabase.from("lista_espera").update({ estatus: "descartada" }).eq("id", id);
     if (error) throw error;
     setPersonasEnEspera(personasEnEspera.filter(p => p.id !== id));
   } catch (error) {
@@ -345,6 +345,8 @@ const cargarEstadisticas = async () => {
       ingresosMes: ingresosReales,
       paqueteEstrella: paqueteTop
     });
+    const { data: corte } = await supabase.rpc("corte_diario");
+    if (corte) setCorteHoy(corte);
   } catch (error) {
     console.error("Error al cargar estadísticas", error);
   }
@@ -360,7 +362,7 @@ useEffect(() => {
 
   const cargarDatosGenerales = async () => {
     // 4. Cargamos la lista de espera
-    const { data: dataEspera } = await supabase.from("lista_espera").select("*").order("fecha_solicitud", { ascending: true });
+    const { data: dataEspera } = await supabase.from("lista_espera").select("*").eq("estatus","esperando").order("fecha_solicitud", { ascending: true });
     if (dataEspera) setListaEspera(dataEspera);
     setIsLoading(true);
     
@@ -387,17 +389,17 @@ useEffect(() => {
     const { data: dataClientes } = await supabase.from("perfiles").select("*").order("nombre", { ascending: true });
     if (dataClientes) setClientes(dataClientes);
 
-    const { data: dataClases } = await supabase.from("clases").select("*");
+    const { data: dataClases } = await supabase.from("clases").select("*").eq("estatus","activa");
     if (dataClases) setClases(dataClases);
 
-    const { data: dataReservas } = await supabase.from("reservas").select("*").order("fecha_reserva", { ascending: false });
+    const { data: dataReservas } = await supabase.from("reservas").select("*").in("estatus",["confirmada","asistio","no_llego"]).order("fecha_reserva", { ascending: false });
     if (dataReservas) setReservas(dataReservas);
 
     // BÚSQUEDA DE DEUDORAS FINANCIERAS (BLINDADA CONTRA FANTASMAS)
     const { data: dataDeudas } = await supabase.from("transacciones").select("*").eq("estatus_pago", "Pendiente");
     if (dataDeudas && dataClientes) {
       // Solo guardamos las deudas cuyo WhatsApp coincida con una clienta real de tu lista actual
-      const deudasReales = dataDeudas.filter(deuda => dataClientes.some(c => c.whatsapp === deuda.cliente_whatsapp));
+      const deudasReales = dataDeudas.filter(deuda => dataClientes.some(c => c.id === deuda.cliente_id || c.whatsapp === deuda.cliente_whatsapp));
       setDeudas(deudasReales);
     }
 
@@ -495,13 +497,19 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
     
     if (!confirmacion.isConfirmed) return;
 
-    const { error } = await supabase.from("clases").delete().eq("id", id);
+    const { error } = await supabase.from("clases").update({ estatus: "cancelada" }).eq("id", id);
     if (error) {
       Swal.fire("Error", "No se pudo eliminar la clase.", "error");
     } else {
       setClases(clases.filter(c => String(c.id) !== String(id)));
       Swal.fire({ title: "Eliminada", text: "La clase desapareció del calendario.", icon: "success", timer: 2000, showConfirmButton: false });
     }
+  };
+
+  const marcarAsistencia = async (reserva: any, estatus: string) => {
+    const { error } = await supabase.rpc("marcar_asistencia", { p_reserva_id: reserva.id, p_estatus: estatus });
+    if (error) { alert("No se pudo marcar: " + error.message); return; }
+    setReservas(reservas.map(r => r.id === reserva.id ? { ...r, estatus } : r));
   };
 
   const cancelarReserva = async (reserva: any) => {
@@ -594,7 +602,7 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
     
     setIsLoading(true);
     try {
-      const { error } = await supabase.from("lista_espera").delete().eq("id", esperaId);
+      const { error } = await supabase.from("lista_espera").update({ estatus: "descartada" }).eq("id", esperaId);
       if (error) throw error;
       setListaEspera(listaEspera.filter(e => e.id !== esperaId));
     } catch (error) {
@@ -802,7 +810,7 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
     // Solo revisar clases futuras
     if (!diasValidos.includes(clase.dia)) return null;
 
-    const ocupadas = reservas.filter(r => String(r.clase_id) === String(clase.id)).length;
+    const ocupadas = reservas.filter(r => String(r.clase_id) === String(clase.id) && r.estatus === "confirmada").length;
     const maxCamas = clase.cupo_max || 6;
     const disponibles = maxCamas - ocupadas;
     const enEspera = listaEspera.filter(e => String(e.clase_id) === String(clase.id));
@@ -1264,9 +1272,15 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
                       {new Date(reserva.fecha_reserva).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     </td>
                     <td className="p-5 text-center">
-                      <button onClick={() => cancelarReserva(reserva)} className="text-xs text-red-500 hover:text-red-700 hover:underline px-3 py-1.5 border border-red-200/60 rounded transition-colors cursor-pointer">
-                        Cancelar
-                      </button>
+                      <div className="flex flex-wrap gap-1.5 justify-center">
+                        {reserva.estatus === "asistio" && <span className="text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700 px-2 py-1.5 rounded">Asistió ✓</span>}
+                        {reserva.estatus === "no_llego" && <span className="text-[10px] font-bold uppercase bg-red-100 text-red-600 px-2 py-1.5 rounded">No llegó</span>}
+                        {reserva.estatus === "confirmada" && (<>
+                          <button onClick={() => marcarAsistencia(reserva, "asistio")} className="text-xs text-emerald-700 px-3 py-1.5 border border-emerald-200 rounded cursor-pointer">Asistió</button>
+                          <button onClick={() => marcarAsistencia(reserva, "no_llego")} className="text-xs text-amber-700 px-3 py-1.5 border border-amber-200 rounded cursor-pointer">No llegó</button>
+                          <button onClick={() => cancelarReserva(reserva)} className="text-xs text-red-500 hover:text-red-700 hover:underline px-3 py-1.5 border border-red-200/60 rounded transition-colors cursor-pointer">Cancelar</button>
+                        </>)}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1470,30 +1484,29 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
               {/* Tarjeta 1: Total de Reservas */}
               <div className="bg-card p-8 rounded-lg border border-border shadow-sm flex flex-col justify-center items-center text-center">
                 <p className="text-xs uppercase tracking-widest text-muted-foreground mb-4">Reservas Activas</p>
-                <span className="text-6xl font-sans font-light tracking-tighter text-foreground">{reservas.length}</span>
-                <p className="text-[10px] text-muted-foreground mt-4 uppercase">Camas apartadas hoy</p>
+                <span className="text-6xl font-sans font-light tracking-tighter text-foreground">{reservas.filter(r => r.estatus === "confirmada").length}</span>
+                <p className="text-[10px] text-muted-foreground mt-4 uppercase">Reservas confirmadas</p>
               </div>
 
               {/* Tarjeta 2: Clases Vendidas (Créditos + Reservas) */}
               <div className="bg-card p-8 rounded-lg border border-border shadow-sm flex flex-col justify-center items-center text-center">
-                <p className="text-xs uppercase tracking-widest text-muted-foreground mb-4">Total Clases Vendidas</p>
-                <span className="text-6xl font-sans font-light tracking-tighter text-primary">{finanzas.totalClasesVendidas}</span>
-                <p className="text-[10px] text-muted-foreground mt-4 uppercase">Créditos en bolsa + Reservas</p>
+                <p className="text-xs uppercase tracking-widest text-muted-foreground mb-4">Corte de Hoy</p>
+                <span className="text-6xl font-sans font-light tracking-tighter text-primary">${(corteHoy?.total_pagado || 0).toLocaleString('es-MX')}</span>
+                <p className="text-[10px] text-muted-foreground mt-4 uppercase">{corteHoy ? Object.entries(corteHoy.por_metodo || {}).map(([m,t]:any)=>`${m}: $${Number(t).toLocaleString('es-MX')}`).join(' · ') || 'Sin ventas hoy' : 'Cargando...'}</p>
               </div>
 
               {/* Tarjeta 3: Ingresos Exactos Calculados */}
               <div className="bg-primary p-8 rounded-lg shadow-lg flex flex-col justify-center items-center text-center text-primary-foreground transform transition-all hover:scale-105">
-                <p className="text-xs uppercase tracking-widest text-primary-foreground/80 mb-4">Ingresos Generados</p>
-                <span className="text-6xl font-sans font-light tracking-tighter">${finanzas.ingresosTotales.toLocaleString('es-MX')}</span>
-                <p className="text-[10px] text-primary-foreground/70 mt-4 uppercase">Cálculo algorítmico exacto</p>
+                <p className="text-xs uppercase tracking-widest text-primary-foreground/80 mb-4">Ingresos del Mes</p>
+                <span className="text-6xl font-sans font-light tracking-tighter">${estadisticas.ingresosMes.toLocaleString('es-MX')}</span>
+                <p className="text-[10px] text-primary-foreground/70 mt-4 uppercase">Pagos reales registrados</p>
               </div>
             </div>
 
-            {/* Explicación del Algoritmo */}
             <div className="bg-secondary/30 p-6 rounded-lg border border-border">
-              <h4 className="font-serif text-xl mb-2 text-foreground">¿Cómo funciona la Inteligencia Financiera?</h4>
+              <h4 className="font-serif text-xl mb-2 text-foreground">Dinero real, sin estimaciones</h4>
               <p className="text-sm text-muted-foreground">
-                El sistema escanea el perfil de <b>cada una de tus clientas</b>. Suma sus créditos disponibles más sus reservas. Luego, empaqueta automáticamente sus clases usando tu lista de precios. Por ejemplo: Si Ana tiene 7 clases en total, el sistema calcula <b>7 x $240 (Clase Suelta)</b>. Pero si Sofía tiene 8 clases, el sistema aplica automáticamente el precio de <b>$1,050 (Paquete 8)</b>. Esto te da el valor real y exacto del dinero que has generado.
+                El corte de hoy y los ingresos del mes salen de las <b>transacciones registradas</b> (tarjeta, transferencia y efectivo), no de un cálculo. Lo pendiente de cobro hoy: <b>${(corteHoy?.pendiente || 0).toLocaleString('es-MX')}</b>.
               </p>
             </div>
             {/* --- BOTÓN DE EXCEL PARA EL CONTADOR --- */}
@@ -1513,7 +1526,7 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
             <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden">
               <div className="p-5 border-b border-border bg-secondary/20">
                 <h4 className="font-serif text-lg text-foreground">Tus Paquetes y Precios</h4>
-                <p className="text-xs text-muted-foreground">La calculadora usa estos precios reales para hacer el algoritmo financiero.</p>
+                <p className="text-xs text-muted-foreground">Precios vigentes de tus paquetes.</p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
