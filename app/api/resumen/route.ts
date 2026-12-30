@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { supabaseServidor } from '../../../lib/supabase-server';
+import { enviarWhatsAppPlantilla, WHATSAPP_ADMIN } from '../../../lib/whatsapp';
 
 // Resumen de las 9:00 pm (Monterrey) para la encargada. Cron: 0 3 * * * UTC.
 export async function GET(request: Request) {
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
     subject: `Resumen del dia ${iso(hoy)} - Control Balance`,
     text: texto,
   });
+  await enviarWhatsAppPlantilla(WHATSAPP_ADMIN, 'resumen_dia', [texto.replace(/\n/g, ' · ')]);
   if (error) return NextResponse.json({ error: error.message, resumen: texto }, { status: 400 });
   return NextResponse.json({ ok: true, resumen: texto });
 }
