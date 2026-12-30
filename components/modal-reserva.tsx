@@ -128,7 +128,7 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
       // Ya no declaramos claseElegida porque ya la calculamos arriba
       await fetch('/api/notificacion', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}` },
         body: JSON.stringify({
           nombreCliente: perfil.nombre,
           telefono: perfil.whatsapp, // <- NUEVO: Mandamos el WhatsApp
@@ -158,7 +158,7 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
     if (error) {
       Swal.fire({ title: "Error", text: "No pudimos agregarte a la lista de espera.", icon: "error", confirmButtonColor: "#dc2626" });
     } else {
-      Swal.fire({ title: "¡Estás en la fila!", text: "Te avisaremos por WhatsApp si se libera un lugar.", icon: "success", confirmButtonColor: "#059669" });
+      Swal.fire({ title: "¡Estás en la fila!", text: "Quedaste en la lista. El estudio te contactara si se libera un lugar.", icon: "success", confirmButtonColor: "#059669" });
       setClaseSeleccionada("");
       onClose();
       // --- INICIO: AVISO DE FILA DE ESPERA AL ADMIN ---
@@ -166,7 +166,7 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
         const claseElegida = clasesDisponibles.find(c => String(c.id) === String(claseSeleccionada));
         await fetch('/api/notificacion', { // O el nombre que le hayas puesto a tu archivo route.ts
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}` },
           body: JSON.stringify({
             tipo: 'LISTA_ESPERA',
             datos: {
