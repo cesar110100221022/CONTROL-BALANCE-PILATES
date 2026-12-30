@@ -108,25 +108,17 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
     if (ocupadas >= maxCamas) return Swal.fire({ title: "Clase Llena", text: "Alguien más acaba de tomar el último lugar.", icon: "error", confirmButtonColor: "#dc2626" });
 
     setIsSubmitting(true);
-    
-    // 1. PRIMERO cobramos el crédito (Aseguramos el ingreso del estudio)
-    const nuevosCreditos = perfil.creditos - 1;
-    const { error: errorPago } = await supabase.from('perfiles').update({ creditos: nuevosCreditos }).eq('id', perfil.id);
 
-    if (errorPago) {
-      setIsSubmitting(false);
-      return Swal.fire({ title: "Error", text: "No pudimos procesar tu crédito. Revisa tu conexión a internet.", icon: "error", confirmButtonColor: "#dc2626" });
-    }
+    // Operacion atomica en la base: valida credito, vigencia, duplicado y cupo,
+    // descuenta y reserva junto. Si algo falla, no se mueve nada.
+    const { data: creditosRestantes, error: errorReserva } = await supabase
+      .rpc('reservar_clase', { p_clase_id: claseSeleccionada });
 
-    // 2. LUEGO apartamos la cama oficial
-    const { error: errorReserva } = await supabase.from('reservas').insert([{ nombre_cliente: perfil.nombre, whatsapp: perfil.whatsapp, clase_id: claseSeleccionada }]);
-    
     if (errorReserva) {
-      // 🚨 PLAN DE EMERGENCIA: Si alguien le ganó el lugar o se cayó la red, le devolvemos su crédito intacto.
-      await supabase.from('perfiles').update({ creditos: perfil.creditos }).eq('id', perfil.id);
       setIsSubmitting(false);
-      return Swal.fire({ title: "Clase no disponible", text: "No se pudo separar la cama. Tu crédito ha sido devuelto.", icon: "warning", confirmButtonColor: "#f59e0b" });
+      return Swal.fire({ title: "No se pudo reservar", text: errorReserva.message || "Intenta de nuevo.", icon: "warning", confirmButtonColor: "#f59e0b" });
     }
+    const nuevosCreditos = typeof creditosRestantes === 'number' ? creditosRestantes : perfil.creditos - 1;
     
     setIsSubmitting(false);
     onActualizarPerfil({ ...perfil, creditos: nuevosCreditos });

@@ -148,28 +148,17 @@ export default function DashboardClienta() {
     setModalCancelacion({ ...modalCancelacion, isCanceling: true });
 
     try {
-      // 1. ELIMINACIÓN DE LA RESERVA (Esto siempre funcionó bien)
-      const { error: errorDelete } = await supabase
-        .from("reservas")
-        .delete()
-        .eq("id", reserva.id);
-        
-      if (errorDelete) throw new Error("No se pudo borrar: " + errorDelete.message);
+      // Operacion atomica: la base valida que sea su reserva, aplica la regla
+      // de 12 horas, borra y devuelve el credito si corresponde, todo junto.
+      const { data: resultado, error: errorRPC } = await supabase
+        .rpc('cancelar_reserva', { p_reserva_id: reserva.id });
 
-      let creditosFinales = perfil.creditos;
+      if (errorRPC) throw new Error(errorRPC.message);
 
-      // 2. LA FÓRMULA MÁGICA: Le ordenamos a Supabase que haga el trabajo pesado
-      if (devuelveCredito && perfil) {
-        
-        // Llamamos a la función interna que acabamos de crear en el Paso 1
-        const { error: errorRPC } = await supabase.rpc('devolver_credito', { p_id: perfil.id });
-
-        if (errorRPC) throw new Error("Fallo al devolver el crédito: " + errorRPC.message);
-        
-        // Calculamos visualmente para la pantalla sin consultar la base de datos
-        creditosFinales = perfil.creditos + 1;
-        setPerfil({ ...perfil, creditos: creditosFinales });
-      }
+      const fila = Array.isArray(resultado) ? resultado[0] : resultado;
+      const devueltoReal = fila?.devuelto ?? devuelveCredito;
+      const creditosFinales = fila?.creditos ?? perfil.creditos;
+      setPerfil({ ...perfil, creditos: creditosFinales });
 
       // 3. LIMPIEZA VISUAL DE LA PANTALLA
       setMisReservas(misReservas.filter(r => r.id !== reserva.id));
@@ -177,8 +166,8 @@ export default function DashboardClienta() {
       
       Swal.fire({
         title: "Clase Cancelada",
-        text: devuelveCredito ? "Tu crédito ha sido devuelto." : "No hubo devolución.",
-        icon: devuelveCredito ? "success" : "info",
+        text: devueltoReal ? "Tu crédito ha sido devuelto." : "No hubo devolución.",
+        icon: devueltoReal ? "success" : "info",
         confirmButtonColor: "#059669"
       });
 
