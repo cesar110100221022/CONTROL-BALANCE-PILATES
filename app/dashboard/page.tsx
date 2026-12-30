@@ -49,15 +49,11 @@ export default function DashboardClienta() {
       });
 
       // 3. Disparamos la pasarela de Stripe automáticamente
-      fetch('/api/checkout', {
+      supabase.auth.getSession().then(({ data }) => fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          priceId: paquetePendiente,
-          userId: perfil.id,
-          userEmail: perfil.email // Usamos el correo asociado a su perfil
-        }) 
-      })
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
+        body: JSON.stringify({ priceId: paquetePendiente })
+      }))
       .then(res => res.json())
       .then(datos => {
         if (datos.url) {

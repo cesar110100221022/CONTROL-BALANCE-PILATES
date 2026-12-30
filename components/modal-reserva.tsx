@@ -44,8 +44,8 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
     try {
       const respuesta = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priceId, userId: perfil.id, userEmail: perfil.email || "clienta@controlbalance.com" }) 
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}` },
+        body: JSON.stringify({ priceId }) 
       });
       const datos = await respuesta.json();
       if (datos.url) window.location.href = datos.url; 
