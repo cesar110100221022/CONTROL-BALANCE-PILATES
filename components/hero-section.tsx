@@ -235,10 +235,10 @@ export function HeroSection() {
             <p className="text-muted-foreground mt-2 font-light text-sm md:text-base">Invierte en ti. Elige el plan que mejor se adapte a tu rutina.</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 text-[10px] md:text-xs tracking-wider uppercase font-medium w-full md:w-auto">
-            <span className="flex items-center justify-center gap-1.5 bg-primary/10 text-primary px-4 py-2 rounded-full border border-primary/20 text-center">
-              <Sparkles size={14} /> Aceptamos TotalPass
-            </span>
-            <span className="bg-secondary/50 text-foreground px-4 py-2 rounded-full border border-border text-center">Primera Clase Gratis</span>
+            <a href="https://wa.me/528124697382?text=Hola%20Liliana,%20tengo%20TotalPass.%20%C2%BFC%C3%B3mo%20reservo%20mi%20clase%3F" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 bg-primary/10 text-primary px-4 py-2 rounded-full border border-primary/20 text-center hover:bg-primary/20 transition-colors">
+              <Sparkles size={14} /> Aceptamos TotalPass · Pregunta cómo
+            </a>
+            <a href="https://wa.me/528124697382?text=Hola%20Liliana,%20quiero%20mi%20primera%20clase%20gratis.%20%C2%BFQu%C3%A9%20horarios%20tienes%20disponibles%3F" target="_blank" rel="noopener noreferrer" className="bg-secondary/50 text-foreground px-4 py-2 rounded-full border border-border text-center hover:bg-secondary transition-colors">Primera Clase Gratis · Reclámala</a>
           </div>
         </div>
 
@@ -257,12 +257,12 @@ export function HeroSection() {
         
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           {[
-            { nombre: "Clase Suelta", precio: 240, desc: "Vigencia: 7 días", priceId: "price_1UCvY9PXqkbuRJkatIwCDBWw" }, // Asumiendo que este es el de 1 clase
-            { nombre: "8 Clases", precio: 1200, desc: "Vigencia: 30 días", priceId: "price_1UCvfNPXqkbuRJka0Trdg8UO" }, 
-            { nombre: "12 Clases", precio: 1780, desc: "Vigencia: 30 días", priceId: "price_1UCvjAPXqkbuRJkaF7V8zcEw" },
-            { nombre: "16 Clases", precio: 2280, desc: "Vigencia: 30 días", priceId: "price_1UCvo1PXqkbuRJkaOJUcfZ7M" },
-            { nombre: "20 Clases", precio: 2780, desc: "Vigencia: 45 días", priceId: "price_1UCvovPXqkbuRJkauMH3Ffkg" },
-            { nombre: "Ilimitadas", precio: 3200, desc: "Vigencia: 60 días", esPopular: true, priceId: "price_1UCvq3PXqkbuRJkapXnB8gQ5" }
+            { nombre: "Clase Suelta", clases: 1, precio: 240, desc: "Vigencia: 7 días", priceId: "price_1UCvY9PXqkbuRJkatIwCDBWw" }, // Asumiendo que este es el de 1 clase
+            { nombre: "8 Clases", clases: 8, precio: 1200, desc: "Vigencia: 30 días", priceId: "price_1UCvfNPXqkbuRJka0Trdg8UO" }, 
+            { nombre: "12 Clases", clases: 12, precio: 1780, desc: "Vigencia: 30 días", priceId: "price_1UCvjAPXqkbuRJkaF7V8zcEw" },
+            { nombre: "16 Clases", clases: 16, precio: 2280, desc: "Vigencia: 30 días", priceId: "price_1UCvo1PXqkbuRJkaOJUcfZ7M" },
+            { nombre: "20 Clases", clases: 20, precio: 2780, desc: "Vigencia: 45 días", priceId: "price_1UCvovPXqkbuRJkauMH3Ffkg" },
+            { nombre: "Ilimitadas", clases: 0, precio: 3200, desc: "Vigencia: 60 días", esPopular: true, priceId: "price_1UCvq3PXqkbuRJkapXnB8gQ5" }
           ].map((plan, i) => (
             <div key={i} className={`relative bg-card/60 backdrop-blur-md border ${plan.esPopular ? 'border-primary shadow-lg shadow-primary/10' : 'border-border hover:border-primary/50'} p-5 md:p-6 rounded-xl transition-all hover:-translate-y-1 flex flex-col justify-between`}>
               {plan.esPopular && (
@@ -274,6 +274,7 @@ export function HeroSection() {
                 <h3 className="font-medium text-xs md:text-sm uppercase tracking-wider text-muted-foreground mb-2 md:mb-4">{plan.nombre}</h3>
                 <p className="text-3xl md:text-4xl font-sans font-light tracking-tight text-foreground mb-1">${plan.precio.toLocaleString('es-MX')}</p>
                 <p className="text-[10px] md:text-xs text-primary font-medium">{plan.desc}</p>
+                {plan.clases > 1 && <p className="text-[10px] text-muted-foreground mt-0.5">${Math.round(plan.precio / plan.clases)} por clase</p>}
               </div>
               
               {/* --- INICIO: BOTONES DE PAGO (TARJETA VS TRANSFERENCIA) --- */}
