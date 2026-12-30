@@ -11,6 +11,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [nombre, setNombre] = useState(""); 
   const [fechaNacimiento, setFechaNacimiento] = useState(""); // <-- NUEVA MEMORIA
+  const [whatsapp, setWhatsapp] = useState("");
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
   const [showPassword, setShowPassword] = useState(false); // Memoria para ver/ocultar password
   const [isLoading, setIsLoading] = useState(false);
   const [mensaje, setMensaje] = useState("");
@@ -34,6 +36,10 @@ export default function LoginPage() {
         router.push("/dashboard");
         
       } else {
+        const digitos = whatsapp.replace(/\D/g, "");
+        if (digitos.length < 10) throw new Error("Escribe tu WhatsApp a 10 dígitos para poder avisarte de tus clases.");
+        if (!aceptaTerminos) throw new Error("Acepta los Términos y el Aviso de Privacidad para crear tu cuenta.");
+        const whatsappNormalizado = digitos.length === 10 ? `52${digitos}` : digitos;
         // --- INICIO: REGISTRO DE NUEVA CUENTA ---
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -41,7 +47,8 @@ export default function LoginPage() {
           options: {
             data: { 
               nombre,
-              fecha_nacimiento: fechaNacimiento // Lo dejamos aquí por si tu Trigger de Supabase lo usa
+              whatsapp: whatsappNormalizado,
+              fecha_nacimiento: fechaNacimiento
             } 
           }
         });
@@ -54,6 +61,7 @@ export default function LoginPage() {
           await supabase.from("perfiles").upsert({ 
             id: data.user.id,
             nombre: nombre,
+            whatsapp: whatsappNormalizado,
             fecha_nacimiento: fechaNacimiento || null
           }, { onConflict: 'id' });
         }
@@ -70,7 +78,8 @@ export default function LoginPage() {
       let errorAmigable = "Ocurrió un error. Verifica tus datos e intenta de nuevo.";
       if (error.message.includes("Invalid login")) errorAmigable = "Correo o contraseña incorrectos.";
       if (error.message.includes("already registered")) errorAmigable = "Este correo ya está registrado. Inicia sesión.";
-      if (error.message.includes("Password should be")) errorAmigable = "La contraseña debe ser de al menos 6 caracteres.";
+      if (error.message.includes("Password should be")) errorAmigable = "La contraseña debe ser de al menos 8 caracteres.";
+      if (error.message.includes("WhatsApp") || error.message.includes("Términos")) errorAmigable = error.message;
       
       setMensaje(errorAmigable);
     } finally {
@@ -152,6 +161,20 @@ export default function LoginPage() {
                   className="w-full border-b border-border bg-transparent py-2 text-foreground focus:outline-none focus:border-primary transition-colors text-sm cursor-pointer" 
                 />
               </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5">WhatsApp</label>
+                <input
+                  type="tel"
+                  required
+                  inputMode="tel"
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(e.target.value)}
+                  className="w-full border-b border-border bg-transparent py-2 text-foreground focus:outline-none focus:border-primary transition-colors text-sm"
+                  placeholder="81 1234 5678"
+                />
+                <p className="text-[10px] text-muted-foreground mt-1">Para confirmarte reservas y avisarte cambios.</p>
+              </div>
             </>
           )}
           <div>
@@ -184,11 +207,11 @@ export default function LoginPage() {
               <input 
                 type={showPassword ? "text" : "password"} 
                 required 
-                minLength={6} // <-- AGREGAR ESTO: Bloquea clics si la contraseña es menor a 6
+                minLength={isLogin ? 6 : 8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full border-b border-border bg-transparent py-2 pr-10 text-foreground focus:outline-none focus:border-primary transition-colors text-sm" 
-                placeholder="Mínimo 6 caracteres"
+                placeholder={isLogin ? "Tu contraseña" : "Mínimo 8 caracteres"}
               />
               <button 
                 type="button"
@@ -206,8 +229,15 @@ export default function LoginPage() {
             </div>
           )}
 
-          <button 
-            type="submit" 
+          {!isLogin && (
+            <label className="flex items-start gap-2 text-xs text-muted-foreground cursor-pointer">
+              <input type="checkbox" required checked={aceptaTerminos} onChange={(e) => setAceptaTerminos(e.target.checked)} className="mt-0.5" />
+              <span>Acepto los Términos y Condiciones, las Políticas de Cancelación y el Aviso de Privacidad de Control Balance.</span>
+            </label>
+          )}
+
+          <button
+            type="submit"
             disabled={isLoading}
             className="mt-2 bg-primary text-primary-foreground py-3.5 rounded-lg text-xs font-bold tracking-[0.2em] uppercase hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shadow-md"
           >
