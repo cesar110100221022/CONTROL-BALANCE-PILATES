@@ -77,9 +77,9 @@ export default function DashboardClienta() {
     if (dataPerfil) setPerfil(dataPerfil);
 
     // Traer Reservas + Clases (Para saber la fecha y hora exacta de la clase)
-    if (dataPerfil?.whatsapp) {
-      const { data: reservas } = await supabase.from("reservas").select("*").eq("whatsapp", dataPerfil.whatsapp).order("fecha_reserva", { ascending: false });
-      const { data: clases } = await supabase.from("clases").select("*");
+    if (dataPerfil) {
+      const { data: reservas } = await supabase.from("reservas").select("*").eq("user_id", dataPerfil.id).eq("estatus","confirmada").order("fecha_reserva", { ascending: false });
+      const { data: clases } = await supabase.from("clases").select("*").eq("estatus","activa");
       
       if (reservas && clases) {
         // Unimos la reserva con la información de su clase
