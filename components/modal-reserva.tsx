@@ -23,7 +23,6 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [nombreInput, setNombreInput] = useState("");
   const [whatsappInput, setWhatsappInput] = useState("");
-  const [referidoInput, setReferidoInput] = useState(""); // <-- NUEVA MEMORIA
   const [isActualizando, setIsActualizando] = useState(false);
 
   // 👇 AGREGAR ESTO: LÓGICA DE PAGOS DIRECTO EN EL MODAL 👇
@@ -82,14 +81,14 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
     const { error } = await supabase.from("perfiles").update({ 
       nombre: nombreInput, 
       whatsapp: whatsappInput,
-      referido_por: referidoInput || null 
+      referido_por: perfil.referido_por || null 
     }).eq("id", perfil.id);
     
     setIsActualizando(false);
     if (error) {
       Swal.fire({ title: "Error", text: "No pudimos guardar tus datos.", icon: "error", confirmButtonColor: "#dc2626" });
     } else {
-      onActualizarPerfil({ ...perfil, nombre: nombreInput, whatsapp: whatsappInput, referido_por: referidoInput });
+      onActualizarPerfil({ ...perfil, nombre: nombreInput, whatsapp: whatsappInput, referido_por: perfil.referido_por });
       Swal.fire({ title: "¡Listo!", text: "Tus datos se guardaron correctamente.", icon: "success", confirmButtonColor: "#059669", timer: 2000, showConfirmButton: false });
     }
   };
@@ -237,12 +236,7 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
                 <label className="block text-[10px] md:text-xs uppercase tracking-widest text-muted-foreground mb-1">WhatsApp</label>
                 <input type="tel" value={whatsappInput} onChange={(e) => setWhatsappInput(e.target.value)} className="w-full border-b border-border bg-transparent py-2 text-foreground focus:outline-none focus:border-primary text-sm" placeholder="Ej. 81 1234 5678" />
               </div>
-              <div>
-                <label className="block text-[10px] md:text-xs uppercase tracking-widest text-primary mb-1 flex items-center gap-1">
-                  WhatsApp de quien te invitó <span className="bg-primary/20 text-primary px-1.5 py-0.5 rounded text-[8px]">Opcional 🎁</span>
-                </label>
-                <input type="tel" value={referidoInput} onChange={(e) => setReferidoInput(e.target.value)} className="w-full border-b border-border bg-transparent py-2 text-foreground focus:outline-none focus:border-primary text-sm" placeholder="Si alguien te invitó, pon su número aquí" />
-              </div>
+              
             </div>
             <button onClick={guardarPerfil} disabled={isActualizando} className="w-full bg-primary text-primary-foreground py-3 md:py-4 text-xs md:text-sm uppercase tracking-widest cursor-pointer disabled:opacity-50 hover:opacity-90 transition-opacity">
               {isActualizando ? "Guardando..." : "Guardar mis datos"}
@@ -272,7 +266,7 @@ export function ModalReserva({ isOpen, onClose, perfil, onActualizarPerfil, onRe
                   const nombreDia = d.toLocaleDateString('es-MX', { weekday: 'short' });
                   const numeroDia = d.getDate();
                   return (
-                    <button type="button" key={i} onClick={() => setDiaSeleccionado(idFecha)} className={`min-w-[55px] md:min-w-[65px] p-2 rounded-lg border text-center transition-all cursor-pointer ${diaSeleccionado === idFecha ? 'bg-primary text-primary-foreground border-primary shadow-md' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`}>
+                    <button type="button" key={i} onClick={() => { setDiaSeleccionado(idFecha); setClaseSeleccionada(""); }} className={`min-w-[55px] md:min-w-[65px] p-2 rounded-lg border text-center transition-all cursor-pointer ${diaSeleccionado === idFecha ? 'bg-primary text-primary-foreground border-primary shadow-md' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`}>
                       <span className="block text-[9px] md:text-[10px] uppercase tracking-wider">{nombreDia}</span>
                       <span className="block font-serif text-lg md:text-xl mt-1">{numeroDia}</span>
                     </button>
