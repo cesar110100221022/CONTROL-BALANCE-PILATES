@@ -1,4 +1,3 @@
-// Fase 3 pase de lista y corte honesto
 "use client";
 
 import React, { useEffect, useState } from "react";
