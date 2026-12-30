@@ -54,7 +54,7 @@ const obtenerDias = () => [...Array(7)].map((_, i) => {
   { id: 3, nombre: "Paquete de 12 clases", clases: 12, precio: 1780, dias: 30 },
   { id: 4, nombre: "Paquete de 16 clases", clases: 16, precio: 2280, dias: 30 },
   { id: 5, nombre: "Paquete de 20 clases", clases: 20, precio: 2780, dias: 45 },
-  { id: 6, nombre: "Clases ilimitadas", clases: 30, precio: 3200, dias: 60 },
+  { id: 6, nombre: "Clases ilimitadas", clases: 999, precio: 3200, dias: 60 },
   { id: 7, nombre: "Usuaria TotalPass", clases: 1, precio: 0, dias: 7 },
   { id: 8, nombre: "Clase de Prueba", clases: 1, precio: 0, dias: 7 },
 ];
@@ -224,11 +224,11 @@ const ejecutarConcierge = async (e: React.FormEvent) => {
       setClientes(clientes.map(c => c.id === clienta.id ? { ...c, creditos: nuevosCreditos } : c));
       if (concierge) setReservas([{ id: concierge.reserva_id, nombre_cliente: concierge.nombre_cliente, whatsapp: concierge.whatsapp, clase_id: concierge.clase_id }, ...reservas]);
       
-      alert(`🛎️ ¡Servicio VIP exitoso! ${clienta.nombre} fue agregada.`);
+      Swal.fire(`🛎️ ¡Servicio VIP exitoso! ${clienta.nombre} fue agregada.`);
     } else {
       // MODO INVITADA (No tiene cuenta de créditos)
       if (!nuevoNombreConcierge || !nuevoWhatsappConcierge) {
-        alert("Por favor llena el nombre y WhatsApp de la invitada.");
+        Swal.fire("Por favor llena el nombre y WhatsApp de la invitada.");
         setIsLoading(false); return;
       }
 
@@ -239,7 +239,7 @@ const ejecutarConcierge = async (e: React.FormEvent) => {
       if (error) throw error;
       if (concierge) setReservas([{ id: concierge.reserva_id, nombre_cliente: concierge.nombre_cliente, whatsapp: concierge.whatsapp, clase_id: concierge.clase_id }, ...reservas]);
       
-      alert(`🛎️ ¡Invitada registrada! ${nuevoNombreConcierge} ocupará la cama. (Recuerda cobrarle en el estudio o enviarle link de pago).`);
+      Swal.fire(`🛎️ ¡Invitada registrada! ${nuevoNombreConcierge} ocupará la cama. (Recuerda cobrarle en el estudio o enviarle link de pago).`);
     }
 
     setIsConciergeOpen(false);
@@ -248,7 +248,7 @@ const ejecutarConcierge = async (e: React.FormEvent) => {
     setNuevoWhatsappConcierge("");
     setTipoConcierge("existente");
   } catch (error) {
-    alert("Error al agendar manualmente.");
+    Swal.fire("Error al agendar manualmente.");
   } finally {
     setIsLoading(false);
   }
@@ -270,7 +270,7 @@ const abrirListaEspera = async (clase: any) => {
     setClaseEsperaInfo(clase);
     setIsListaEsperaOpen(true);
   } catch (error) {
-    alert("Error al cargar la lista de espera.");
+    Swal.fire("Error al cargar la lista de espera.");
   } finally {
     setIsLoading(false);
   }
@@ -380,7 +380,7 @@ useEffect(() => {
       .single();
 
     if (perfilValidador?.rol !== "admin") {
-      alert("Acceso denegado. Esta zona es exclusiva para administración.");
+      Swal.fire("Acceso denegado. Esta zona es exclusiva para administración.");
       router.push("/dashboard");
       return;
     }
@@ -410,7 +410,7 @@ useEffect(() => {
     if (creditosActuales + cambio < 0) return;
     const { data: nuevosCreditos, error } = await supabase.rpc("ajustar_creditos", { p_cliente_id: id, p_cambio: cambio });
     if (error) {
-      alert("Hubo un error al actualizar los créditos.");
+      Swal.fire("Hubo un error al actualizar los créditos.");
       return;
     }
     setClientes(clientes.map(c => c.id === id ? { ...c, creditos: nuevosCreditos } : c));
@@ -456,14 +456,14 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
   const crearClase = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nuevoNombreClase || !nuevoHorario) {
-      alert("Por favor llena el nombre y horario de la clase.");
+      Swal.fire("Por favor llena el nombre y horario de la clase.");
       return;
     }
 
     // Candado anti-duplicados manual
     const yaExiste = clases.some(c => c.dia === diaSeleccionado && c.horario === nuevoHorario);
     if (yaExiste) {
-      alert(`Bloqueo de seguridad: Ya existe una clase a las ${nuevoHorario} para este día.`);
+      Swal.fire(`Bloqueo de seguridad: Ya existe una clase a las ${nuevoHorario} para este día.`);
       return;
     }
 
@@ -476,10 +476,10 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
     setIsCreandoClase(false);
 
     if (error) {
-      alert("Error al guardar la clase.");
+      Swal.fire("Error al guardar la clase.");
     } else if (data) {
       setClases([...clases, data[0]]);
-      alert("¡Clase agregada con éxito!");
+      Swal.fire("¡Clase agregada con éxito!");
     }
   };
 
@@ -508,7 +508,7 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
 
   const marcarAsistencia = async (reserva: any, estatus: string) => {
     const { error } = await supabase.rpc("marcar_asistencia", { p_reserva_id: reserva.id, p_estatus: estatus });
-    if (error) { alert("No se pudo marcar: " + error.message); return; }
+    if (error) { Swal.fire("No se pudo marcar: " + error.message); return; }
     setReservas(reservas.map(r => r.id === reserva.id ? { ...r, estatus } : r));
   };
 
@@ -560,10 +560,10 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
       }
 
       setReservas(reservas.filter(r => r.id !== reserva.id));
-      alert(`Reserva cancelada con éxito.${devuelveCredito ? " El crédito fue devuelto a la clienta." : " (Sin devolución de crédito)"}`);
+      Swal.fire(`Reserva cancelada con éxito.${devuelveCredito ? " El crédito fue devuelto a la clienta." : " (Sin devolución de crédito)"}`);
     } catch (error) {
       console.error("Error al cancelar reserva:", error);
-      alert("Hubo un problema al cancelar la reserva.");
+      Swal.fire("Hubo un problema al cancelar la reserva.");
     } finally {
       setIsLoading(false);
     }
@@ -588,10 +588,10 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
       if (promovida) setReservas([{ id: promovida.reserva_id, nombre_cliente: promovida.nombre_cliente, whatsapp: promovida.whatsapp, clase_id: promovida.clase_id }, ...reservas]);
       setListaEspera(listaEspera.filter(e => e.id !== espera.id));
 
-      alert(`¡Listo! ${espera.nombre_cliente} ha sido agendada con éxito.`);
+      Swal.fire(`¡Listo! ${espera.nombre_cliente} ha sido agendada con éxito.`);
     } catch (error) {
       console.error("Error al promover:", error);
-      alert("Hubo un error al agendar a la clienta.");
+      Swal.fire("Hubo un error al agendar a la clienta.");
     } finally {
       setIsLoading(false);
     }
@@ -606,7 +606,7 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
       if (error) throw error;
       setListaEspera(listaEspera.filter(e => e.id !== esperaId));
     } catch (error) {
-      alert("Error al limpiar la lista.");
+      Swal.fire("Error al limpiar la lista.");
     } finally {
       setIsLoading(false);
     }
@@ -628,7 +628,7 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
     const clasesAfectadas = clases.filter(c => c.dia === diaSeleccionado);
     
     if (clasesAfectadas.length === 0) {
-      alert(`No hay clases programadas para el ${diaSeleccionado}.`);
+      Swal.fire(`No hay clases programadas para el ${diaSeleccionado}.`);
       return;
     }
 
@@ -653,11 +653,11 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
 
       // 4. Refrescar datos
       await cargarDatosGenerales();
-      alert(`✅ Pánico resuelto: El día ${diaSeleccionado} ha sido cancelado y los créditos fueron devueltos a las clientas afectadas.`);
+      Swal.fire(`✅ Pánico resuelto: El día ${diaSeleccionado} ha sido cancelado y los créditos fueron devueltos a las clientas afectadas.`);
 
     } catch (error) {
       console.error("Error en Botón de Pánico:", error);
-      alert("Hubo un error de conexión al intentar cancelar el día.");
+      Swal.fire("Hubo un error de conexión al intentar cancelar el día.");
     } finally {
       setIsLoading(false);
     }
@@ -725,8 +725,8 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
     }
     await cargarDatosGenerales();
     setIsLoading(false);
-    if (clasesCreadas > 0) alert(`¡Éxito! Se generaron ${clasesCreadas} clases fijas automáticamente.`);
-    else alert("Todos los horarios fijos ya estaban cargados. No se duplicó nada.");
+    if (clasesCreadas > 0) Swal.fire(`¡Éxito! Se generaron ${clasesCreadas} clases fijas automáticamente.`);
+    else Swal.fire("Todos los horarios fijos ya estaban cargados. No se duplicó nada.");
   };
  const descargarCorteCaja = async () => {
     setIsLoading(true);
@@ -1191,27 +1191,6 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
                     })()}
                     {/* --- FIN: CONTROL DE DEUDORAS --- */}
                     
-                    {/* --- AVISO DE REFERIDO --- */}
-                    {cliente.referido_por && !cliente.referido_por.includes("PREMIADO") && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <span className="bg-amber-100 text-amber-800 text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded border border-amber-200">
-                          🎁 Invitada por: {cliente.referido_por}
-                        </span>
-                        <div className="flex flex-col items-center gap-1">
-                          <button onClick={() => premiarReferido(cliente.referido_por, cliente.id, cliente.nombre)} className="bg-amber-500 text-white text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded hover:bg-amber-600 transition-colors cursor-pointer shadow-sm">
-                            ✅ Aprobar Premio
-                          </button>
-                          <span className="text-[8px] uppercase tracking-widest text-muted-foreground text-center">
-                            *Cobra antes de premiar
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                    {cliente.referido_por?.includes("PREMIADO") && (
-                      <span className="inline-block mt-3 text-[10px] uppercase tracking-wider text-emerald-600 font-bold">
-                        ✅ Bono de invitación entregado
-                      </span>
-                    )}
                     {/* --- FIN AVISO --- */}
 
                   </td>
