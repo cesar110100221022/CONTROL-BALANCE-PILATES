@@ -27,8 +27,12 @@ export function ModalLegal({ isOpen, onClose, tipo }: ModalLegalProps) {
       titulo: "Aviso de Privacidad",
       texto: (
         <div className="space-y-4 text-sm text-muted-foreground">
-          <p><strong>Uso de información:</strong> Tu nombre completo y número de WhatsApp se utilizan exclusivamente para gestionar tu perfil, administrar tus créditos y enviarte notificaciones sobre tus reservas en Control Balance.</p>
-          <p><strong>Protección de datos:</strong> Control Balance se compromete a no compartir, rentar ni vender tu información personal a terceros bajo ninguna circunstancia. Tu información está resguardada de manera segura.</p>
+          <p><strong>Responsable:</strong> Control Balance Pilates, Calz. Mauricio Fernández Garza 217, Del Valle, 66220 San Pedro Garza García, N.L. Contacto por WhatsApp al +52 81 2469 7382.</p>
+          <p><strong>Datos que recabamos:</strong> nombre, correo electrónico, número de WhatsApp y fecha de nacimiento, así como tu historial de reservas, créditos y pagos.</p>
+          <p><strong>Finalidades:</strong> crear y gestionar tu cuenta, administrar créditos y reservas, procesar pagos, enviarte confirmaciones y avisos de tus clases, y cumplir obligaciones legales y fiscales.</p>
+          <p><strong>Protección de datos:</strong> no compartimos, rentamos ni vendemos tu información personal. Solo se comparte con proveedores necesarios para operar (procesador de pagos y plataforma de reservas), bajo medidas de seguridad.</p>
+          <p><strong>Derechos ARCO:</strong> puedes acceder, rectificar, cancelar u oponerte al tratamiento de tus datos, y revocar tu consentimiento, escribiendo por WhatsApp al +52 81 2469 7382. Responderemos en los plazos que marca la ley.</p>
+          <p><strong>Cambios:</strong> cualquier cambio a este aviso se publicará en esta misma página.</p>
         </div>
       )
     },
@@ -39,7 +43,7 @@ export function ModalLegal({ isOpen, onClose, tipo }: ModalLegalProps) {
           <p><strong>Ventana de cancelación:</strong> Para que tu crédito sea devuelto a tu cuenta, las clases deben cancelarse a través del sistema o WhatsApp con al menos 12 horas de anticipación.</p>
           <p><strong>Ausencias (No-shows):</strong> Las cancelaciones fuera de tiempo o el no presentarse a la clase resultarán en la pérdida automática del crédito sin excepción.</p>
           <p><strong>Reembolsos:</strong> Los paquetes comprados no son transferibles a otras personas ni reembolsables en dinero bajo ninguna circunstancia.</p>
-          <p><strong>Vigencia de paquetes:</strong> Cada paquete tiene una caducidad de 30 días a partir de su fecha de compra; los créditos no utilizados no se acumulan para el mes siguiente.</p>
+          <p><strong>Vigencia de paquetes:</strong> Clase suelta 7 días; paquetes de 8, 12 y 16 clases, 30 días; paquete de 20 clases, 45 días; ilimitadas, 60 días, a partir de la fecha de compra. Los créditos no utilizados al vencer no se acumulan.</p>
         </div>
       )
     }
