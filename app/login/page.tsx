@@ -152,10 +152,10 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5">Fecha de Nacimiento</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5">Fecha de Nacimiento (opcional)</label>
                 <input 
                   type="date" 
-                  required 
+                   
                   value={fechaNacimiento}
                   onChange={(e) => setFechaNacimiento(e.target.value)}
                   className="w-full border-b border-border bg-transparent py-2 text-foreground focus:outline-none focus:border-primary transition-colors text-sm cursor-pointer" 
