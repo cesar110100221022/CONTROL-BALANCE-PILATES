@@ -332,7 +332,14 @@ if (perfil?.creditos > 0 && perfil?.fecha_expiracion) {
                 >
                   + Reservar Clase
                 </button>
-                {perfil?.creditos <= 0 && (
+                {perfil?.creditos > 0 && perfil?.creditos <= 2 && !expiraPronto && (
+                <div className="mt-6 bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3 shadow-sm">
+                  <AlertTriangle className="text-amber-500 shrink-0" size={18} />
+                  <div><p className="text-[10px] font-bold uppercase tracking-widest text-amber-800 mb-0.5">Te quedan pocos créditos</p>
+                  <p className="text-xs text-amber-700/90 leading-relaxed">Tienes <b>{perfil.creditos} {perfil.creditos===1?'clase':'clases'}</b>. Renueva tu paquete para no quedarte sin lugar.</p></div>
+                </div>
+              )}
+              {perfil?.creditos <= 0 && (
                   <button onClick={() => window.open("https://wa.me/528124697382", "_blank")} className="w-full bg-secondary text-foreground py-4 rounded-xl text-xs uppercase tracking-widest font-bold hover:bg-secondary/80 transition-colors cursor-pointer border border-border">
                     Recargar Paquete
                   </button>

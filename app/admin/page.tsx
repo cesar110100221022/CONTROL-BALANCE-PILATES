@@ -290,6 +290,8 @@ const quitarDeLista = async (id: string) => {
 const [cumpleañerasMes, setCumpleañerasMes] = useState<any[]>([]);
 const [isCumpleañosModalOpen, setIsCumpleañosModalOpen] = useState(false);
 const [corteHoy, setCorteHoy] = useState<any>(null);
+const [movimientosMes, setMovimientosMes] = useState<any[]>([]);
+const [filtroMetodo, setFiltroMetodo] = useState("Todos");
 const [estadisticas, setEstadisticas] = useState({
   ingresosMes: 0,
   paqueteEstrella: "Calculando..."
@@ -312,7 +314,7 @@ const cargarEstadisticas = async () => {
     // 1. Calcular Ingresos Reales usando comandos de fecha válidos (.gte y .lt)
     const { data: transacciones, error } = await supabase
       .from("transacciones")
-      .select("monto_mxn, paquete_comprado, estatus_pago")
+      .select("*")
       .gte("fecha_pago", inicioMes) // Cambiado a fecha_pago
       .lt("fecha_pago", finMes);    // Cambiado a fecha_pago
 
@@ -342,6 +344,7 @@ const cargarEstadisticas = async () => {
     const cumpleañeras = (perfiles || []).filter(p => p.fecha_nacimiento && p.fecha_nacimiento.split('-')[1] === mesActualNumero);
     setCumpleañerasMes(cumpleañeras);
 
+    setMovimientosMes([...(transacciones||[])].sort((a:any,b:any)=>String(b.fecha_pago).localeCompare(String(a.fecha_pago))));
     setEstadisticas({
       ingresosMes: ingresosReales,
       paqueteEstrella: paqueteTop
@@ -1545,6 +1548,36 @@ const premiarReferido = async (whatsappReferente: string, clientaId: string, nom
                 <DollarSign size={16}/> Descargar Reporte
               </button>
             </div>
+            {(() => {
+              const pagadas = movimientosMes.filter((tx:any)=>tx.estatus_pago==="Pagado");
+              const porMetodo: any = {}; pagadas.forEach((tx:any)=>{ porMetodo[tx.metodo_pago||"Otro"]=(porMetodo[tx.metodo_pago||"Otro"]||0)+Number(tx.monto_mxn||0); });
+              const pendienteMes = movimientosMes.filter((tx:any)=>tx.estatus_pago==="Pendiente").reduce((a:number,tx:any)=>a+Number(tx.monto_mxn||0),0);
+              const metodos = ["Todos", ...Array.from(new Set(movimientosMes.map((tx:any)=>tx.metodo_pago||"Otro")))];
+              const visibles = filtroMetodo==="Todos" ? movimientosMes : movimientosMes.filter((tx:any)=>(tx.metodo_pago||"Otro")===filtroMetodo);
+              const recibo = (tx:any) => `Recibo Control Balance Studio\nClienta: ${tx.cliente_nombre}\nPaquete: ${tx.paquete_comprado}\nMonto: $${Number(tx.monto_mxn||0).toLocaleString('es-MX')} MXN\nMétodo: ${tx.metodo_pago}\nEstatus: ${tx.estatus_pago}\nFecha: ${new Date(tx.fecha_pago).toLocaleString('es-MX')}\n¡Gracias por tu confianza!`;
+              return (<>
+              <div className="bg-card rounded-lg border border-border p-6">
+                <h4 className="font-serif text-xl mb-3">Reporte del mes</h4>
+                <p className="text-sm text-muted-foreground">Total pagado: <b>${estadisticas.ingresosMes.toLocaleString('es-MX')}</b> · Ventas: <b>{pagadas.length}</b> · Pendiente: <b>${pendienteMes.toLocaleString('es-MX')}</b> · Paquete top: <b>{estadisticas.paqueteEstrella}</b></p>
+                <p className="text-sm text-muted-foreground mt-1">Por método: {Object.entries(porMetodo).map(([m,v]:any)=>`${m}: $${Number(v).toLocaleString('es-MX')}`).join(' · ') || 'Sin pagos este mes'}</p>
+              </div>
+              <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-border bg-secondary/20 flex flex-wrap gap-3 items-center justify-between">
+                  <div><h4 className="font-serif text-lg">Movimientos del mes</h4><p className="text-xs text-muted-foreground">Tarjeta, transferencia y efectivo registrados.</p></div>
+                  <div className="flex gap-2 flex-wrap">{metodos.map((m:string)=>(<button key={m} onClick={()=>setFiltroMetodo(m)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer ${filtroMetodo===m?'bg-primary text-primary-foreground':'bg-secondary text-muted-foreground'}`}>{m}</button>))}</div>
+                </div>
+                {visibles.length===0 && <p className="p-5 text-sm text-muted-foreground">Sin movimientos con este filtro.</p>}
+                <div className="divide-y divide-border">{visibles.slice(0,50).map((tx:any)=>(
+                  <div key={tx.id} className="p-4 flex flex-wrap items-center gap-3 justify-between">
+                    <div className="min-w-[200px]"><p className="font-medium text-sm">{tx.cliente_nombre} · {tx.paquete_comprado}</p><p className="text-xs text-muted-foreground">{new Date(tx.fecha_pago).toLocaleString('es-MX')} · {tx.metodo_pago} · {tx.estatus_pago}</p></div>
+                    <span className="font-bold">${Number(tx.monto_mxn||0).toLocaleString('es-MX')}</span>
+                    <div className="flex gap-2">
+                      <button onClick={async()=>{ await navigator.clipboard.writeText(recibo(tx)); Swal.fire('Recibo copiado','Pégalo donde lo necesites.','success'); }} className="px-3 py-1.5 rounded bg-secondary text-[10px] font-bold uppercase tracking-wider cursor-pointer">Copiar recibo</button>
+                      {tx.cliente_whatsapp && <a href={`https://wa.me/${String(tx.cliente_whatsapp).replace(/\D/g,'')}?text=${encodeURIComponent(recibo(tx))}`} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">Enviar recibo</a>}
+                    </div>
+                  </div>))}</div>
+              </div></>);
+            })()}
             {/* --- NUEVA SECCIÓN: LISTA DE PAQUETES --- */}
             <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden">
               <div className="p-5 border-b border-border bg-secondary/20">
