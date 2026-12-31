@@ -178,7 +178,7 @@ const [filtroCeroCreditos, setFiltroCeroCreditos] = useState(false); // <-- AGRE
       console.error("Error en la venta:", error);
       Swal.fire({
         title: "Error",
-        text: "Hubo un error al procesar la venta. Revisa la conexión.",
+        text: "Hubo un error al procesar la venta: " + ((error as any)?.message || "revisa la conexión."),
         icon: "error",
         confirmButtonColor: "#dc2626"
       });
