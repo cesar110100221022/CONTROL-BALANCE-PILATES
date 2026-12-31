@@ -13,6 +13,7 @@ export default function DashboardClienta() {
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalReagendar, setModalReagendar] = useState<any>({ isOpen:false, reserva:null, clases:[], dia:"", cargando:false, procesando:false });
   // NUEVO: Memoria para la ventana de cancelación elegante
   const [modalCancelacion, setModalCancelacion] = useState<any>({ 
     isOpen: false, 
@@ -203,6 +204,36 @@ export default function DashboardClienta() {
   };
   // --- FIN: INTELIGENCIA DE TIEMPO ---
 
+  const abrirReagendar = async (reserva:any) => {
+    setModalReagendar({ isOpen:true, reserva, clases:[], dia:"", cargando:true, procesando:false });
+    const [{ data: clases }, { data: cupos }] = await Promise.all([
+      supabase.from("clases").select("*").eq("estatus","activa"),
+      supabase.rpc("cupos_clases"),
+    ]);
+    const ocupadas:any = {};
+    (cupos||[]).forEach((c:any)=>{ ocupadas[c.clase_id]=Number(c.ocupadas)||0; });
+    const yaReservadas = new Set(misReservas.map((r:any)=>String(r.clase_id)));
+    const disponibles = (clases||[])
+      .filter((c:any)=> String(c.id)!==String(reserva.clase_id) && !yaReservadas.has(String(c.id)))
+      .filter((c:any)=> calcularHorasFaltantes(c.dia,c.horario) > 0)
+      .filter((c:any)=> (ocupadas[c.id]||0) < (c.cupo_max||6))
+      .sort((a:any,b:any)=> calcularHorasFaltantes(a.dia,a.horario)-calcularHorasFaltantes(b.dia,b.horario));
+    setModalReagendar({ isOpen:true, reserva, clases:disponibles, dia:disponibles[0]?.dia||"", cargando:false, procesando:false });
+  };
+
+  const confirmarReagendar = async (claseNueva:any) => {
+    setModalReagendar((m:any)=>({ ...m, procesando:true }));
+    const { error } = await supabase.rpc("reagendar_reserva", { p_reserva_id: modalReagendar.reserva.id, p_clase_nueva_id: claseNueva.id });
+    if (error) {
+      setModalReagendar((m:any)=>({ ...m, procesando:false }));
+      Swal.fire({ title:"No se pudo reagendar", text:error.message, icon:"error", confirmButtonColor:"#dc2626" });
+      return;
+    }
+    setModalReagendar({ isOpen:false, reserva:null, clases:[], dia:"", cargando:false, procesando:false });
+    await cargarDatos();
+    Swal.fire({ title:"¡Clase reagendada!", text:`Tu lugar quedó en ${claseNueva.nombre}, ${claseNueva.dia} a las ${claseNueva.horario}. No se te cobró crédito extra.`, icon:"success", confirmButtonColor:"#059669" });
+  };
+
   const cerrarSesion = async () => {
     await supabase.auth.signOut();
     router.push("/");
@@ -363,12 +394,20 @@ if (perfil?.creditos > 0 && perfil?.fecha_expiracion) {
                       <p className="text-primary font-bold text-sm tracking-wider mt-1">{reserva.claseInfo.horario}</p>
                     </div>
 
+                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                    <button
+                      onClick={() => abrirReagendar(reserva)}
+                      className="w-full sm:w-auto px-5 py-3 border border-border text-foreground rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-secondary/60 transition-colors cursor-pointer text-center"
+                    >
+                      Reagendar
+                    </button>
                     <button 
                       onClick={() => abrirModalCancelacion(reserva)}
                       className="w-full sm:w-auto px-5 py-3 border border-red-200 text-red-500 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-red-50 hover:border-red-300 transition-colors cursor-pointer text-center"
                     >
                       Cancelar Clase
                     </button>
+                    </div>
                   </div>
                 );
               })}
@@ -415,6 +454,45 @@ if (perfil?.creditos > 0 && perfil?.fecha_expiracion) {
     )}
     {/* --- FIN: MODAL DE CANCELACIÓN ELEGANTE --- */}
     
+
+    {modalReagendar.isOpen && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div className="bg-card w-full max-w-md rounded-[2rem] shadow-2xl border border-border p-8 max-h-[85vh] overflow-y-auto">
+          <h3 className="font-serif text-2xl mb-2 text-foreground">Reagendar clase</h3>
+          <p className="text-sm text-muted-foreground mb-6">Elige tu nuevo horario. No se te cobra crédito extra.</p>
+          {modalReagendar.cargando ? (
+            <p className="text-sm text-muted-foreground">Cargando horarios...</p>
+          ) : modalReagendar.clases.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No hay clases con lugar disponible por ahora.</p>
+          ) : (
+            <>
+              <div className="flex gap-2 flex-wrap mb-4">
+                {Array.from(new Set(modalReagendar.clases.map((c:any)=>c.dia))).map((dia:any)=>(
+                  <button key={dia} onClick={()=>setModalReagendar((m:any)=>({...m,dia}))}
+                    className={`px-3 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer border ${modalReagendar.dia===dia ? "bg-foreground text-background border-foreground" : "border-border text-muted-foreground"}`}>
+                    {new Date(dia.split('-')[0], dia.split('-')[1]-1, dia.split('-')[2]).toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'})}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {modalReagendar.clases.filter((c:any)=>c.dia===modalReagendar.dia).map((c:any)=>(
+                  <button key={c.id} disabled={modalReagendar.procesando} onClick={()=>confirmarReagendar(c)}
+                    className="px-4 py-3 rounded-xl border border-border text-sm font-bold hover:bg-secondary/60 transition-colors cursor-pointer disabled:opacity-50">
+                    {c.horario}
+                    <span className="block text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{c.nombre}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <button onClick={()=>setModalReagendar({ isOpen:false, reserva:null, clases:[], dia:"", cargando:false, procesando:false })}
+            className="w-full mt-6 py-4 rounded-xl text-xs uppercase tracking-widest font-bold text-muted-foreground bg-secondary/50 hover:bg-secondary cursor-pointer">
+            Conservar mi lugar
+          </button>
+        </div>
+      </div>
+    )}
+
     {/* AQUÍ INYECTAMOS EL MODAL FLOTANTE QUE YA TENÍAS */}
     <ModalReserva 
       isOpen={isModalOpen} 
