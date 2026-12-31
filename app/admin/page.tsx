@@ -328,7 +328,7 @@ const cargarEstadisticas = async () => {
     let maxVentas = 0;
     const conteoPaquetes: any = {};
     
-    transacciones?.filter(tx => tx.estatus_pago === "Pagado").forEach(tx => {
+    transacciones?.filter(tx => tx.estatus_pago === "Pagado" && Number(tx.monto_mxn||0) > 0).forEach(tx => {
       if (tx.paquete_comprado) {
         conteoPaquetes[tx.paquete_comprado] = (conteoPaquetes[tx.paquete_comprado] || 0) + 1;
         if (conteoPaquetes[tx.paquete_comprado] > maxVentas) {
