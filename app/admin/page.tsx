@@ -289,6 +289,7 @@ const quitarDeLista = async (id: string) => {
 // --- INICIO: MÓDULO DE ESTADÍSTICAS GERENCIALES ---
 const [cumpleañerasMes, setCumpleañerasMes] = useState<any[]>([]);
 const [isCumpleañosModalOpen, setIsCumpleañosModalOpen] = useState(false);
+const [corteHoy, setCorteHoy] = useState<any>(null);
 const [estadisticas, setEstadisticas] = useState({
   ingresosMes: 0,
   paqueteEstrella: "Calculando..."
